@@ -1,0 +1,71 @@
+{ pkgs, ... }:
+
+let
+  llamaCpp = pkgs.llama-cpp.override { cudaSupport = true; };
+
+  modelPath = "/mnt/d/LMStudio/models/lmstudio-community/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.gguf";
+  alias = "qwen3.8-27b";
+  context = "65536";
+  port = "8080";
+
+  nvidiaSmi = pkgs.writeShellScriptBin "nvidia-smi" ''
+    export LD_LIBRARY_PATH=/usr/lib/wsl/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+    exec ${pkgs.glibc}/lib/ld-linux-x86-64.so.2 /usr/lib/wsl/lib/nvidia-smi "$@"
+  '';
+
+  oc = pkgs.writeShellScriptBin "oc" ''
+    systemctl --user start llama-server
+    echo "waiting for llama-server ..."
+    until ${pkgs.curl}/bin/curl -sf http://127.0.0.1:${port}/health >/dev/null; do
+      if ! systemctl --user is-active --quiet llama-server; then
+        echo "llama-server failed; see: journalctl --user -u llama-server" >&2
+        exit 1
+      fi
+      sleep 1
+    done
+    exec opencode "$@"
+  '';
+in
+{
+  nix.settings = {
+    substituters = [ "https://cache.nixos-cuda.org" ];
+    trusted-public-keys = [
+      "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
+    ];
+  };
+
+  wsl.useWindowsDriver = true;
+  hardware.graphics.enable = true;
+  nixpkgs.config.allowUnfree = true;
+
+  environment.sessionVariables.LD_LIBRARY_PATH = [ "/usr/lib/wsl/lib" ];
+
+  environment.shellAliases.nvidia-smi = "${nvidiaSmi}/bin/nvidia-smi";
+
+  environment.systemPackages = [
+    llamaCpp
+    nvidiaSmi
+    oc
+  ];
+
+  systemd.user.services.llama-server = {
+    description = "llama.cpp server (local model for opencode)";
+    unitConfig.ConditionUser = "agent";
+
+    wantedBy = [ "default.target" ];
+
+    environment.LD_LIBRARY_PATH = "/usr/lib/wsl/lib";
+
+    serviceConfig = {
+      ExecStart = builtins.concatStringsSep " " [
+        "${llamaCpp}/bin/llama-server"
+        "-m ${modelPath}"
+        "--alias ${alias}"
+        "-ngl 99 -c ${context} --jinja"
+        "--host 127.0.0.1 --port ${port}"
+      ];
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+  };
+}
