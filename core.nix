@@ -8,5 +8,8 @@
     };
   };
 
+  environment.systemPackages = with pkgs; [
+    jq
+  ];
 }
 
