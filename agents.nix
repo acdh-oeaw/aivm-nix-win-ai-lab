@@ -46,6 +46,12 @@ in
       default = { };
       description = "Extra entries merged into opencode.json's `provider`, keyed by provider name.";
     };
+
+    extraPiProviders = lib.mkOption {
+      type = lib.types.attrsOf lib.types.attrs;
+      default = { };
+      description = "Extra entries merged into pi's models.json `providers`, keyed by provider name.";
+    };
   };
 
   config =
@@ -123,16 +129,18 @@ in
         "${home}/.pi/agent/models.json"."f+" = {
           mode = "0600"; inherit user group;
           argument = builtins.toJSON {
-            providers.dhinfra = {
-              name = "DH Infra Graz";
-              baseUrl = "https://api.dhinfra.uni-graz.at/v1";
-              api = "openai-completions";
-              apiKey = "DHINFRA_API_KEY";
-              models = [
-                { id = "deepseek-v4.1-flash"; name = "DeepSeek V4.1 Flash"; }
-                { id = "glm-5.3-flash"; name = "glm-5.3-flash"; }
-              ];
-            };
+            providers = {
+              dhinfra = {
+                name = "DH Infra Graz";
+                baseUrl = "https://api.dhinfra.uni-graz.at/v1";
+                api = "openai-completions";
+                apiKey = "DHINFRA_API_KEY";
+                models = [
+                  { id = "deepseek-v4.1-flash"; name = "DeepSeek V4.1 Flash"; }
+                  { id = "glm-5.3-flash"; name = "glm-5.3-flash"; }
+                ];
+              };
+            } // config.agents.extraPiProviders;
           };
         };
       };

@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   llamaCpp = pkgs.llama-cpp.override { cudaSupport = true; };
@@ -67,5 +67,34 @@ in
       Restart = "on-failure";
       RestartSec = 5;
     };
+  };
+
+  agents.extraOpencodeProviders.llamacpp = {
+    npm = "@ai-sdk/openai-compatible";
+    name = "llama-server (local)";
+    options.baseURL = "http://127.0.0.1:${port}/v1";
+    models.${alias} = {
+      name = "Qwen3.8 27B (local)";
+      limit = {
+        context = lib.toInt context;
+        output = 8192;
+      };
+    };
+  };
+
+  # llama-server checks no key, but pi lists a model only once it has one to send.
+  agents.extraPiProviders.llamacpp = {
+    name = "llama-server (local)";
+    baseUrl = "http://127.0.0.1:${port}/v1";
+    api = "openai-completions";
+    apiKey = "none";
+    models = [
+      {
+        id = alias;
+        name = "Qwen3.8 27B (local)";
+        contextWindow = lib.toInt context;
+        maxTokens = 8192;
+      }
+    ];
   };
 }
