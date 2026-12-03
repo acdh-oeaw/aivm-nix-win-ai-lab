@@ -86,6 +86,7 @@ in
             hasCompletedOnboarding = true;
             projects = {
               "/mnt/aivm".hasTrustDialogAccepted = true;
+              "/home/agent".hasTrustDialogAccepted = true;
             };
           };
         };
