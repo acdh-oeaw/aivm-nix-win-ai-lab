@@ -1,18 +1,20 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   user = config.userSeparation.user;
   uid = config.userSeparation.uid;
   gid = config.users.groups.users.gid;
 
-  agentDrvfs = [ "uid=${toString uid}" "gid=${toString gid}" "umask=077" "nofail" ];
+  agentDrvfs = "uid=${toString uid},gid=${toString gid},umask=077";
 
-  aivmPathFile = ./aivm-path;
-  bom = builtins.fromJSON ''"﻿"'';
-  aivmPath =
-    if builtins.pathExists aivmPathFile
-    then lib.strings.trim (lib.replaceStrings [ bom ] [ "" ] (builtins.readFile aivmPathFile))
-    else null;
+  # Windows folders shared read/write with the agent. Which ones depends on the host
+  # (user name, drives), so they are not part of this config: the build script writes
+  # them to this file, one per line as "<mount point> <Windows path>", e.g.
+  #   /mnt/aivm C:\Users\jane doe\aivm
+  # The path comes last and may contain spaces. Read at boot, not at evaluation, so the
+  # config is identical on every host and /etc/nixos stays a plain checkout. Root-only:
+  # whatever it lists becomes writable for the agent.
+  mountList = "/var/lib/aivm/mounts";
 in
 {
   wsl.defaultUser = user;
@@ -34,22 +36,51 @@ in
     "z /mnt/wslg 0700 root root -"
   ];
 
-  fileSystems = {
-    "/mnt/d" = {
-      device = "D:";
-      fsType = "drvfs";
-      options = agentDrvfs;
+  # Mounts the folders in mountList, at the point in boot where fileSystems entries would
+  # be mounted. A line that fails (e.g. a drive that is gone) is skipped and marks the
+  # unit failed, like a fileSystems entry with nofail. Not restarted by nixos-rebuild
+  # switch: an edited list takes effect on the next start (wsl --shutdown).
+  systemd.services.aivm-mounts = {
+    description = "Mount the Windows folders listed in ${mountList}";
+    wantedBy = [ "local-fs.target" ];
+    before = [ "local-fs.target" ];
+    after = [ "local-fs-pre.target" ];
+    unitConfig = {
+      DefaultDependencies = false;
+      ConditionPathExists = mountList;
     };
-  } // lib.optionalAttrs (aivmPath != null) {
-    "/mnt/aivm" = {
-      device = aivmPath;
-      fsType = "drvfs";
-      options = agentDrvfs;
+    restartIfChanged = false;
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
     };
+    path = [ pkgs.util-linux pkgs.coreutils pkgs.gnused ];
+    script = ''
+      status=0
+      # Strip a UTF-8 BOM and CRs, in case the file was saved by a Windows editor.
+      while read -r target source; do
+        case "$target" in ""|"#"*) continue ;; esac
+        # One level below /mnt, and not WSL's own /mnt/wsl, /mnt/wslg.
+        if ! [[ "$target" =~ ^/mnt/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] \
+            || [ "$target" = /mnt/wsl ] || [ "$target" = /mnt/wslg ] || [ -z "$source" ]; then
+          echo "skipping invalid line: $target $source" >&2
+          status=1
+          continue
+        fi
+        if mountpoint -q "$target"; then
+          continue
+        fi
+        mkdir -p "$target"
+        if mount -t drvfs -o ${agentDrvfs} "$source" "$target"; then
+          echo "mounted $source at $target"
+        else
+          echo "mounting $source at $target failed" >&2
+          status=1
+        fi
+      done < <(sed '1s/^\xEF\xBB\xBF//; s/\r$//' ${mountList})
+      exit $status
+    '';
   };
-
-  warnings = lib.optional (aivmPath == null)
-    "windows-isolation-win-win-ai-lab.nix: /etc/nixos/aivm-path is missing, /mnt/aivm is not mounted (run build.bat or create it with the Windows path, e.g. C:\\Users\\<you>\\aivm).";
 
   systemd.units."tmp-.X11\\x2dunix-X0.mount".enable = lib.mkForce false;
 

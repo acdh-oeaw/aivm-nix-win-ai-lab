@@ -21,6 +21,9 @@
       };
       path = [ config.system.build.nixos-rebuild config.nix.package config.systemd.package pkgs.git pkgs.coreutils ];
       serviceConfig.Type = "oneshot";
+
+      # WARNING! THIS SCRIPT DEFINES THE AUTO UPDATE BEHAVIOR. IF IT'S MADE NON-FUNCTIONAL, UPDATES
+      # MUST BE RE-ENABLED MANUALLY
       script = ''
         if systemctl is-active --quiet nixos-rebuild-switch-to-configuration.service; then
           echo "another nixos-rebuild switch is running, skipping"
