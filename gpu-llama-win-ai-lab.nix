@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   llamaCpp = pkgs.llama-cpp.override { cudaSupport = true; };
@@ -31,6 +31,22 @@ in
     substituters = [ "https://cache.nixos-cuda.org" ];
     trusted-public-keys = [
       "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
+    ];
+  };
+
+  # D: holds the model (modelPath). Every AI lab PC has one, so unlike the host-specific
+  # folders in /var/lib/aivm/mounts (wsl-isolation-win-win-ai-lab.nix) it is a fixed
+  # entry. Same drvfs options as those: read/write for the agent, nobody else. nofail
+  # keeps a host without D: booting instead of dropping into emergency mode;
+  # scripts\win_ai_lab\build.bat checks that it is mounted.
+  fileSystems."/mnt/d" = {
+    device = "D:";
+    fsType = "drvfs";
+    options = [
+      "uid=${toString config.userSeparation.uid}"
+      "gid=${toString config.users.groups.users.gid}"
+      "umask=077"
+      "nofail"
     ];
   };
 
