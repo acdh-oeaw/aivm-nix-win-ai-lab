@@ -30,8 +30,7 @@
           exit 0
         fi
         cd /etc/nixos
-        git fetch origin main
-        git reset --hard origin/main
+        git pull origin main
         nixos-rebuild switch
       '';
     };
