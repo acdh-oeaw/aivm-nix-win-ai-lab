@@ -1,3 +1,4 @@
+
 { config, lib, pkgs, ... }:
 
 let
@@ -29,7 +30,7 @@ in
         - When creating git commits, only do this in a separate branch 'agent', never on 'main' or
           'master'. The seperate branch 'agent' should be temporarary and always forked anew from
           main. Also never modify or push into 'main' yourself; only the human user will pull in the
-          changes from 'agent' themselves. Tell the user, they should issue `git checkout main && 
+          changes from 'agent' themselves. Tell the user, they should issue `git checkout main &&
           git merge --no-ff agent`
       '';
       description = "Agent instructions (CLAUDE.md / AGENTS.md content).";
@@ -63,22 +64,29 @@ in
         pi-coding-agent
         config.agents.opencodePackage
         claude-code
+        codex
       ];
 
       systemd.tmpfiles.settings."10-agents" = {
         "${home}/.claude".d = { mode = "0700"; inherit user group; };
         "${home}/.claude/CLAUDE.md"."L+".argument = "${agentInstructions}";
+
         "${home}/.config/".d = { mode = "0700"; inherit user group; };
         "${home}/.config/opencode".d = { mode = "0700"; inherit user group; };
         "${home}/.config/opencode/AGENTS.md"."L+".argument = "${agentInstructions}";
+
         "${home}/.pi/".d = { mode = "0700"; inherit user group; };
         "${home}/.pi/agent/".d = { mode = "0700"; inherit user group; };
         "${home}/.pi/agent/AGENTS.md"."L+".argument = "${agentInstructions}";
+
+        "${home}/.codex".d = { mode = "0700"; inherit user group; };
+        "${home}/.codex/AGENTS.md"."L+".argument = "${agentInstructions}";
       };
 
       # -- claude ----------------------------------------------------------------------------------
       nixpkgs.config.allowUnfreePredicate = pkg:
         builtins.elem (lib.getName pkg) [ "claude-code" ];
+
       systemd.tmpfiles.settings."10-claude" = {
         "${home}/.claude.json"."f" = {
           mode = "0600"; inherit user group;
@@ -90,6 +98,7 @@ in
             };
           };
         };
+
         "${home}/.claude/settings.json"."f" = {
           mode = "0600"; inherit user group;
           argument = builtins.toJSON {
@@ -145,5 +154,18 @@ in
           };
         };
       };
+
+      # -- codex -----------------------------------------------------------------------------------
+      systemd.tmpfiles.settings."10-codex" = {
+        "${home}/.codex/config.toml"."f+" = {
+          mode = "0600"; inherit user group;
+          argument = ''
+            # Full access: rely on the disposable VM as the security boundary.
+            approval_policy = "never"
+            sandbox_mode = "danger-full-access"
+          '';
+        };
+      };
     };
 }
+

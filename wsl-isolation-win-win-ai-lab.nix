@@ -11,9 +11,10 @@ let
   # (user name, drives), so they are not part of this config: the build script writes
   # them to this file, one per line as "<mount point> <Windows path>", e.g.
   #   /mnt/aivm C:\Users\jane doe\aivm
-  # The path comes last and may contain spaces. Read at boot, not at evaluation, so the
-  # config is identical on every host and /etc/nixos stays a plain checkout. Root-only:
-  # whatever it lists becomes writable for the agent.
+  # The path comes last and may contain spaces. If a mount point is listed more than
+  # once, its last line wins, so a folder can be re-pointed by appending a line. Read at
+  # boot, not at evaluation, so the config is identical on every host and /etc/nixos
+  # stays a plain checkout. Root-only: whatever it lists becomes writable for the agent.
   mountList = "/var/lib/aivm/mounts";
 in
 {
@@ -57,7 +58,11 @@ in
     path = [ pkgs.util-linux pkgs.coreutils pkgs.gnused ];
     script = ''
       status=0
-      # Strip a UTF-8 BOM and CRs, in case the file was saved by a Windows editor.
+      declare -A seen
+      # Strip a UTF-8 BOM and CRs and add a missing final newline, in case the file was
+      # saved by a Windows editor. Read
+      # bottom-up and skip mount points already seen, so the last line per mount point
+      # wins (all targets are one level below /mnt, so mount order does not matter).
       while read -r target source; do
         case "$target" in ""|"#"*) continue ;; esac
         # One level below /mnt, and not WSL's own /mnt/wsl, /mnt/wslg.
@@ -67,6 +72,11 @@ in
           status=1
           continue
         fi
+        if [ -n "''${seen[$target]+x}" ]; then
+          echo "ignoring $source for $target: overridden by a later line"
+          continue
+        fi
+        seen[$target]=1
         if mountpoint -q "$target"; then
           continue
         fi
@@ -77,7 +87,7 @@ in
           echo "mounting $source at $target failed" >&2
           status=1
         fi
-      done < <(sed '1s/^\xEF\xBB\xBF//; s/\r$//' ${mountList})
+      done < <(sed '1s/^\xEF\xBB\xBF//; s/\r$//; $a\' ${mountList} | tac)
       exit $status
     '';
   };
