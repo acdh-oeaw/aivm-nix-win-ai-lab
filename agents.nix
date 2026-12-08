@@ -31,7 +31,10 @@ in
           'master'. The seperate branch 'agent' should be temporarary and always forked anew from
           main. Also never modify or push into 'main' yourself; only the human user will pull in the
           changes from 'agent' themselves. Tell the user, they should issue `git checkout main &&
-          git merge --no-ff agent`
+          git merge --no-ff agent`.
+        - As git user provide your own model and if available LLM API provider. As git email use the
+          human one who is instructing you. If you don't know the email address of the human user,
+          ask for it.
       '';
       description = "Agent instructions (CLAUDE.md / AGENTS.md content).";
     };
