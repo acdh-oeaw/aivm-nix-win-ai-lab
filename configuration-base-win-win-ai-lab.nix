@@ -6,6 +6,7 @@
     ./core.nix
     ./autobuild.nix
     ./agents.nix
+    ./agent-skills.nix
     ./wsl-isolation-win-win-ai-lab.nix
     ./user-separation.nix
     ./login-win-win-ai-lab.nix
