@@ -65,7 +65,7 @@ in
     modelPath = lib.mkOption {
       type = lib.types.str;
       default =
-        "/mnt/d/LMStudio/models/lmstudio-community/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_K_M.gguf";
+        "/mnt/d/LMStudio/models/ukisai/Swift-Qwen3.8-27B-GGUF/Swift-Qwen3.8-27B-Q4_K_S.gguf";
       description = "GGUF loaded on boot, unless the agent has overridden the arguments.";
     };
 
