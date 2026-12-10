@@ -105,10 +105,10 @@ let
     ---
 
     This VM runs llama.cpp as the systemd user service `llama-server`, started at boot with
-    a default model. It serves an OpenAI-compatible API at
-    http://127.0.0.1:${cfg.port}/v1 under the fixed model id `${cfg.alias}`; opencode and pi
-    offer it as provider `llamacpp`, model `${cfg.alias}`. The service belongs to the user
-    `agent` you are running as, so managing it needs no root.
+    ${cfg.modelName} (${cfg.modelPath}). It serves an OpenAI-compatible API at
+    http://127.0.0.1:${cfg.port}/v1; opencode and pi offer it as provider `llamacpp`, model
+    `${cfg.modelId}`, and start on it. The service belongs to the user `agent` you are
+    running as, so managing it needs no root.
 
     Use `llama-manage`:
 
@@ -125,7 +125,7 @@ let
 
     ## Rules
 
-    - Never `stop` the server while you are yourself running on model `${cfg.alias}`: you
+    - Never `stop` the server while you are yourself running on model `${cfg.modelId}`: you
       would kill the engine that is executing your own turn and could not issue the `start`
       afterwards. `stop` is for freeing VRAM when you run on a cloud model. `set`, `reset`,
       `restart` and `start` are safe - each is a single command that returns only once the
@@ -135,12 +135,15 @@ let
       `-m <path>` every time, `llama-manage args` shows what is in effect now.
     - If the server does not come up with the new arguments, `set` restores the previous
       ones automatically and prints the journal. Nothing to repair by hand.
-    - `--alias`, `--host` and `--port` are appended by the service and cannot be changed
-      from here: all four agents of this VM have `${cfg.alias}` on port ${cfg.port} in
-      their provider configuration. Whatever model you load is reachable under that one id.
+    - `--host` and `--port` are appended by the service and cannot be changed from here:
+      the agents of this VM have port ${cfg.port} in their provider configuration. They
+      send the id `${cfg.modelId}` with every request, which a server holding a single
+      model ignores, so whatever model you load answers them - under the name
+      `${cfg.modelName}`, which only the nix config changes. Say which model is really
+      loaded when it is not that one.
     - The arguments go into a file verbatim, as plain words: no quotes, no shell expansion,
       no paths containing spaces.
-    - The context window the agents advertise for `${cfg.alias}` stays ${cfg.context}
+    - The context window the agents advertise for `${cfg.modelId}` stays ${cfg.context}
       tokens. Lowering `-c` below that makes long requests fail instead of being refused
       by the client; say so when you do it.
     - One model at a time, the GPU is shared with nothing else; `nvidia-smi` shows VRAM.

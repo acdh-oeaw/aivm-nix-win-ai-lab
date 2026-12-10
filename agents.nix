@@ -37,6 +37,16 @@ in
       description = "Agent instructions (CLAUDE.md / AGENTS.md content).";
     };
 
+    defaultModel = lib.mkOption {
+      type = lib.types.str;
+      default = "dhinfra/deepseek-v4.1-flash";
+      description = ''
+        `provider/model` the agents start on: opencode's `model`, and pi's defaultProvider
+        plus defaultModel. The provider has to be one configured below or added through
+        extraOpencodeProviders / extraPiProviders.
+      '';
+    };
+
     opencodePackage = lib.mkOption {
       type = lib.types.package;
       default = defaultOpencodePackage;
@@ -59,6 +69,10 @@ in
   config =
     let
       agentInstructions = pkgs.writeText "agent-instructions.md" config.agents.instructions;
+
+      # agents.defaultModel split for pi, which keeps provider and model id apart. An
+      # elemAt out of bounds is the error for a value without the "provider/" part.
+      piDefault = lib.splitString "/" config.agents.defaultModel;
     in
     {
       environment.systemPackages = with pkgs; [
@@ -115,7 +129,7 @@ in
           mode = "0600"; inherit user group;
           argument = builtins.toJSON {
             "$schema" = "https://opencode.ai/config.json";
-            model = "dhinfra/deepseek-v4.1-flash";
+            model = config.agents.defaultModel;
             permission = "allow";
             provider = {
               dhinfra = {
@@ -152,6 +166,18 @@ in
                 ];
               };
             } // config.agents.extraPiProviders;
+          };
+        };
+
+        # Rewritten at every boot, so that pi starts on agents.defaultModel and not on the
+        # model picked in its last session: pi keeps that choice right here. The keys pi
+        # writes itself (changelog version, installed extensions, thinking level) are lost
+        # with it at every boot.
+        "${home}/.pi/agent/settings.json"."f+" = {
+          mode = "0600"; inherit user group;
+          argument = builtins.toJSON {
+            defaultProvider = lib.elemAt piDefault 0;
+            defaultModel = lib.elemAt piDefault 1;
           };
         };
       };

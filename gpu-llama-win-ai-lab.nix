@@ -16,8 +16,9 @@ let
   # (llama-management-skill-win-ai-lab.nix) and from cfg.defaultArgs otherwise, so a boot
   # without that file autoloads the default model exactly as a hardcoded ExecStart did.
   # $args is unquoted on purpose, to be word-split; set -f keeps a glob character inside
-  # it from expanding. --alias/--host/--port come last, where they win over anything the
-  # file sets: the generated opencode and pi provider entries point at them.
+  # it from expanding. --host/--port come last, where they win over anything the file sets:
+  # the generated opencode and pi provider entries point at them. No --alias, so that the
+  # agents show the model itself (cfg.modelName) instead of a generic local endpoint.
   llamaStart = pkgs.writeShellScript "llama-server-start" ''
     set -f
     if [ -r "${cfg.argsFile}" ]; then
@@ -25,8 +26,7 @@ let
     else
       args="${cfg.defaultArgs}"
     fi
-    exec ${llamaCpp}/bin/llama-server $args \
-      --alias ${cfg.alias} --host 127.0.0.1 --port ${cfg.port}
+    exec ${llamaCpp}/bin/llama-server $args --host 127.0.0.1 --port ${cfg.port}
   '';
 
   oc = pkgs.writeShellScriptBin "oc" ''
@@ -52,21 +52,28 @@ in
       description = "Port llama-server listens on; part of the provider entries below.";
     };
 
-    alias = lib.mkOption {
-      type = lib.types.str;
-      default = "local";
-      description = ''
-        Model id llama-server advertises. Deliberately not the name of a GGUF: it is the
-        stable endpoint name the agents' provider entries use, and stays valid when the
-        agent swaps the loaded model.
-      '';
-    };
-
     modelPath = lib.mkOption {
       type = lib.types.str;
       default =
         "/mnt/d/LMStudio/models/ukisai/Swift-Qwen3.8-27B-GGUF/Swift-Qwen3.8-27B-Q4_K_S.gguf";
       description = "GGUF loaded on boot, unless the agent has overridden the arguments.";
+    };
+
+    modelId = lib.mkOption {
+      type = lib.types.str;
+      default = baseNameOf cfg.modelPath;
+      description = ''
+        Model id in the agents' provider entries. The service passes no --alias, so this
+        follows modelPath: that file name is what llama-server advertises. Serving one
+        model it ignores the id a request carries, so the entry keeps working while the
+        agent has another GGUF loaded.
+      '';
+    };
+
+    modelName = lib.mkOption {
+      type = lib.types.str;
+      default = "Swift Qwen3.8 27B";
+      description = "Name the agents show for modelId; to be changed along with modelPath.";
     };
 
     context = lib.mkOption {
@@ -150,12 +157,16 @@ in
       };
     };
 
+    # The local model is what this variant exists for, so the agents start on it; the
+    # cloud providers stay a model switch away.
+    agents.defaultModel = "llamacpp/${cfg.modelId}";
+
     agents.extraOpencodeProviders.llamacpp = {
       npm = "@ai-sdk/openai-compatible";
       name = "llama-server (local)";
       options.baseURL = "http://127.0.0.1:${cfg.port}/v1";
-      models.${cfg.alias} = {
-        name = "local model (llama.cpp)";
+      models.${cfg.modelId} = {
+        name = cfg.modelName;
         limit = {
           context = lib.toInt cfg.context;
           output = 8192;
@@ -171,8 +182,8 @@ in
       apiKey = "none";
       models = [
         {
-          id = cfg.alias;
-          name = "local model (llama.cpp)";
+          id = cfg.modelId;
+          name = cfg.modelName;
           contextWindow = lib.toInt cfg.context;
           maxTokens = 8192;
         }
