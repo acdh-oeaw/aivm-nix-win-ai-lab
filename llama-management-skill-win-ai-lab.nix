@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   cfg = config.llamaServer;
@@ -105,27 +105,35 @@ let
     ---
 
     This VM runs llama.cpp as the systemd user service `llama-server`, started at boot with
-    a default model. It serves an OpenAI-compatible API at
-    http://127.0.0.1:${cfg.port}/v1 under the fixed model id `${cfg.alias}`; opencode and pi
-    offer it as provider `llamacpp`, model `${cfg.alias}`. The service belongs to the user
-    `agent` you are running as, so managing it needs no root.
+    the default model `${cfg.defaultModel}`. It serves an OpenAI-compatible API at
+    http://127.0.0.1:${cfg.port}/v1; opencode and pi offer it as provider `llamacpp`. The
+    service belongs to the user `agent` you are running as, so managing it needs no root.
+
+    It offers these model ids, and `${cfg.alias}` for the default one:
+
+    ${lib.concatStringsSep ", " (map (id: "`${id}`") (lib.attrNames cfg.models))}
+
+    To use another one of them, just request its id: the server unloads the current model
+    and loads that one, which can take minutes. No `llama-manage` needed. Only one model is
+    loaded at a time, so do not alternate between ids.
 
     Use `llama-manage`:
 
     - `llama-manage status` - unit state, the arguments in effect, health
     - `llama-manage models` - the GGUFs available under ${cfg.modelsDir}
-    - `llama-manage set <args>` - replace the llama-server arguments and restart
+    - `llama-manage set <args>` - replace the llama-server arguments and restart; needed
+      only for a GGUF without an id, or for other settings than the configured ones
     - `llama-manage reset` - back to the configured default arguments and restart
     - `llama-manage restart` / `start` / `stop`
     - `llama-manage logs [n]` - last n journal lines
 
-    Example, loading another model with a smaller context:
+    Example, loading a model with a smaller context:
 
         llama-manage set -m ${cfg.modelsDir}/<folder>/<model>.gguf -ngl 99 -c 16384 --jinja
 
     ## Rules
 
-    - Never `stop` the server while you are yourself running on model `${cfg.alias}`: you
+    - Never `stop` the server while you are yourself running on a `llamacpp` model: you
       would kill the engine that is executing your own turn and could not issue the `start`
       afterwards. `stop` is for freeing VRAM when you run on a cloud model. `set`, `reset`,
       `restart` and `start` are safe - each is a single command that returns only once the
@@ -136,17 +144,18 @@ let
     - If the server does not come up with the new arguments, `set` restores the previous
       ones automatically and prints the journal. Nothing to repair by hand.
     - `--alias`, `--host` and `--port` are appended by the service and cannot be changed
-      from here: all four agents of this VM have `${cfg.alias}` on port ${cfg.port} in
-      their provider configuration. Whatever model you load is reachable under that one id.
+      from here. A model loaded with `set -m` is the only one until `reset`: it answers to
+      `${cfg.alias}` and, whatever their name says, to all the other ids too.
     - The arguments go into a file verbatim, as plain words: no quotes, no shell expansion,
       no paths containing spaces.
-    - The context window the agents advertise for `${cfg.alias}` stays ${cfg.context}
-      tokens. Lowering `-c` below that makes long requests fail instead of being refused
-      by the client; say so when you do it.
+    - The context window the agents advertise stays the configured one, ${cfg.context}
+      tokens for most ids. Lowering `-c` below that makes long requests fail instead of
+      being refused by the client; say so when you do it.
     - One model at a time, the GPU is shared with nothing else; `nvidia-smi` shows VRAM.
     - The override lives in the agent's home and therefore survives a reboot of this VM,
-      but not the VM itself. Tell the user to change `llamaServer.defaultArgs` in the nix
-      config when a different model should be the one loaded at boot.
+      but not the VM itself. Tell the user to change `llamaServer.defaultModel` in the nix
+      config when a different model should be the one loaded at boot, or to add to
+      `llamaServer.models` when one should get an id.
   '';
 in
 {
