@@ -113,14 +113,6 @@ in
             };
           };
         };
-
-        "${home}/.claude/settings.json"."f" = {
-          mode = "0600"; inherit user group;
-          argument = builtins.toJSON {
-            permissions.defaultMode = "bypassPermissions";
-            skipDangerousModePermissionPrompt = true;
-          };
-        };
       };
 
       # -- opencode --------------------------------------------------------------------------------
@@ -182,17 +174,6 @@ in
         };
       };
 
-      # -- codex -----------------------------------------------------------------------------------
-      systemd.tmpfiles.settings."10-codex" = {
-        "${home}/.codex/config.toml"."f+" = {
-          mode = "0600"; inherit user group;
-          argument = ''
-            # Full access: rely on the disposable VM as the security boundary.
-            approval_policy = "never"
-            sandbox_mode = "danger-full-access"
-          '';
-        };
-      };
     };
 }
 
