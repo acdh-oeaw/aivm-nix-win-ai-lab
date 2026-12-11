@@ -122,7 +122,6 @@ in
           argument = builtins.toJSON {
             "$schema" = "https://opencode.ai/config.json";
             model = config.agents.defaultModel;
-            permission = "allow";
             provider = {
               dhinfra = {
                 npm = "@ai-sdk/openai-compatible";
