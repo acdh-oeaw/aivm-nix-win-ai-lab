@@ -135,6 +135,17 @@ in
                   "glm-5.3-flash".name = "glm-5.3-flash";
                 };
               };
+              "acdh-v100" = {
+                npm = "@ai-sdk/openai-compatible";
+                name = "ACDH V100";
+                options = {
+                  baseURL = "https://llama.acdh-dev.oeaw.ac.at/v1";
+                  apiKey = "{env:ACDH_V100_API_KEY}";
+                };
+                models = {
+                  "unsloth/Qwen3.8-27B-GGUF:Q4_0".name = "Qwen 3.8-27B (local)";
+                };
+              };
             } // config.agents.extraOpencodeProviders;
           };
         };
@@ -154,6 +165,15 @@ in
                 models = [
                   { id = "deepseek-v4.1-flash"; name = "DeepSeek V4.1 Flash"; }
                   { id = "glm-5.3-flash"; name = "glm-5.3-flash"; }
+                ];
+              };
+              "acdh-v100" = {
+                name = "ACDH V100";
+                baseUrl = "https://llama.acdh-dev.oeaw.ac.at/v1";
+                api = "openai-completions";
+                apiKey = "ACDH_V100_API_KEY";
+                models = [
+                  { id = "unsloth/Qwen3.8-27B-GGUF:Q4_0"; name = "Qwen 3.8-27B (local)"; }
                 ];
               };
             } // config.agents.extraPiProviders;
